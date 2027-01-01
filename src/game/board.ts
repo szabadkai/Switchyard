@@ -125,6 +125,8 @@ const minimumLevelSpawnDelay = 0.72;
 const maxRouteSteps = 80;
 const campaignScriptRampGroup = 5;
 
+export const allSwitchIds: readonly SwitchId[] = ['yard', 'redBlue', 'blueYellow', 'eastGate', 'yellowReturn'];
+
 export const board = baseBoard;
 
 export const campaignLevels: readonly LevelDefinition[] = createCampaignLevels();
@@ -213,7 +215,7 @@ function getEnabledSwitches(index: number): readonly SwitchId[] {
   if (index < fourSwitchLevelStartIndex) {
     return ['yard', 'redBlue', 'blueYellow', 'eastGate'];
   }
-  return ['yard', 'redBlue', 'blueYellow', 'eastGate', 'yellowReturn'];
+  return allSwitchIds;
 }
 
 function getLevelSpawnDelay(index: number): number {
@@ -231,7 +233,7 @@ function getTargetWaveSize(index: number): number {
   return 3;
 }
 
-function getSolvableSpawns(layout: BoardLayout, enabledSwitches: readonly SwitchId[]): readonly ScriptedSpawn[] {
+export function getSolvableSpawns(layout: BoardLayout, enabledSwitches: readonly SwitchId[]): readonly ScriptedSpawn[] {
   const candidates = layout.entrances.flatMap((entrance) =>
     getColors().flatMap((color): ScriptedSpawn[] =>
       canRouteTrain(layout, enabledSwitches, { color, entranceId: entrance.id }) ? [{ color, entranceId: entrance.id }] : [],

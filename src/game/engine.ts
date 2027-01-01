@@ -11,7 +11,6 @@ import {
   SPAWN_RAMP_SECONDS,
   STAGING_SECONDS,
   TRAIN_SPEED_TILES_PER_SECOND,
-  colors,
   type BoardLayout,
   type Direction,
   type EntranceId,
@@ -24,7 +23,15 @@ import {
   type Train,
   type TrainColor,
 } from './types';
-import { campaignLevels, directionDelta, getCampaignLevel, getTile, oppositeDirection } from './board';
+import {
+  allSwitchIds,
+  campaignLevels,
+  directionDelta,
+  getCampaignLevel,
+  getSolvableSpawns,
+  getTile,
+  oppositeDirection,
+} from './board';
 
 const initialSwitches: GameState['switches'] = {
   yard: 0,
@@ -140,12 +147,14 @@ export function tickGame(state: GameState, deltaSeconds: number): GameState {
 
 function spawnEndlessTrain(state: GameState): GameState {
   const level = getCampaignLevel(state.levelIndex);
-  const [seedAfterEntrance, entranceRoll] = nextRandom(state.rngSeed);
-  const [seedAfterColor, colorRoll] = nextRandom(seedAfterEntrance);
-  const entrance = getEntrance(level.layout, Math.floor(entranceRoll * level.layout.entrances.length));
-  const color = colors[Math.floor(colorRoll * colors.length)] ?? colors[0];
-  return stageWave(state, level, [[{ entranceId: entrance.id, color }, state.scriptIndex]], {
-    rngSeed: seedAfterColor,
+  const candidates = getSolvableSpawns(level.layout, allSwitchIds);
+  const [nextSeed, spawnRoll] = nextRandom(state.rngSeed);
+  const spawn = candidates[Math.floor(spawnRoll * candidates.length)] ?? candidates[0];
+  if (!spawn) {
+    throw new Error('Switchyard needs at least one solvable spawn.');
+  }
+  return stageWave(state, level, [[spawn, state.scriptIndex]], {
+    rngSeed: nextSeed,
     spawnTimer: getSpawnInterval(state.elapsed),
   });
 }
@@ -443,19 +452,6 @@ function getTrainDistanceSquared(first: Train, second: Train): number {
 function nextRandom(seed: number): readonly [number, number] {
   const nextSeed = (seed * RNG_MULTIPLIER + RNG_INCREMENT) % RNG_MODULUS;
   return [nextSeed, nextSeed / RNG_MODULUS] as const;
-}
-
-function getEntrance(layout: BoardLayout, index: number) {
-  const entrance = layout.entrances[index];
-  if (entrance) {
-    return entrance;
-  }
-
-  const fallback = layout.entrances[0];
-  if (!fallback) {
-    throw new Error('Switchyard needs at least one entrance.');
-  }
-  return fallback;
 }
 
 function getEntranceById(layout: BoardLayout, entranceId: EntranceId) {

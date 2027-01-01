@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getCampaignLevel, getTile } from './board';
+import { allSwitchIds, getCampaignLevel, getSolvableSpawns, getTile } from './board';
 import {
   createInitialState,
   getExitDirection,
@@ -110,6 +110,21 @@ describe('engine routing', () => {
     expect(next.status).toBe('won');
     expect(next.deliveredCount).toBe(3);
     expect(next.message).toMatch(/level complete/i);
+  });
+
+  it('only spawns routable trains in endless mode', () => {
+    const layout = getCampaignLevel(0).layout;
+    const validPairs = new Set(
+      getSolvableSpawns(layout, allSwitchIds).map((spawn) => `${spawn.entranceId}:${spawn.color}`),
+    );
+    let state = startGame(createInitialState(), 'endless');
+
+    for (let spawnCount = 0; spawnCount < 25; spawnCount += 1) {
+      state = tickGame({ ...state, spawnTimer: 0, trains: [], stagedTrains: [] }, 0.01);
+      const staged = state.stagedTrains[0];
+      expect(staged).toBeDefined();
+      expect(validPairs.has(`${staged?.entranceId ?? ''}:${staged?.color ?? ''}`)).toBe(true);
+    }
   });
 });
 

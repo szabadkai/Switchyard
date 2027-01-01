@@ -1,7 +1,7 @@
 import { Bot, ChevronRight, FastForward, Pause, Play, RotateCcw, Trophy } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import './styles.css';
-import { directionDelta, getCampaignLevel, switchLabels } from './game/board';
+import { campaignLevels, directionDelta, getCampaignLevel, switchLabels } from './game/board';
 import {
   createInitialState,
   getSpawnInterval,
@@ -31,6 +31,7 @@ const onboardingStorageKey = 'switchyard-onboarding-complete';
 const secondsPerMillisecond = 0.001;
 const maxFrameSeconds = 0.05;
 const progressPercent = 100;
+const lastCampaignLevelIndex = campaignLevels.length - 1;
 
 const colorClass: Readonly<Record<TrainColor, string>> = {
   red: 'red',
@@ -77,18 +78,22 @@ function App() {
   }, [autoPlay, game.status]);
 
   useEffect(() => {
-    if (!autoPlay || game.status !== 'won' || game.mode !== 'campaign') {
+    if (!autoPlay || game.status !== 'won' || game.mode !== 'campaign' || game.levelIndex >= lastCampaignLevelIndex) {
       return undefined;
     }
 
     const timeout = window.setTimeout(() => {
-      setGame((current) => (current.status === 'won' && current.mode === 'campaign' ? startNextLevel(current) : current));
+      setGame((current) =>
+        current.status === 'won' && current.mode === 'campaign' && current.levelIndex < lastCampaignLevelIndex
+          ? startNextLevel(current)
+          : current,
+      );
     }, 900);
 
     return () => {
       window.clearTimeout(timeout);
     };
-  }, [autoPlay, game.mode, game.status]);
+  }, [autoPlay, game.levelIndex, game.mode, game.status]);
 
   const switchTiles = useMemo(() => {
     const tiles: Array<Readonly<{ id: SwitchId; x: number; y: number; tile: Tile }>> = [];
@@ -106,7 +111,7 @@ function App() {
     setCoachStep(onboardingSteps.length);
     writeOnboardingComplete();
     setGame((current) => {
-      if (current.status === 'won' && current.mode === 'campaign') {
+      if (current.status === 'won' && current.mode === 'campaign' && current.levelIndex < lastCampaignLevelIndex) {
         return startNextLevel(current);
       }
       return startGame(current, getPrimaryMode(current));
@@ -145,7 +150,7 @@ function App() {
   }, []);
 
   const nextSpawn = Math.max(0, game.spawnTimer);
-  const pace = getSpawnInterval(game.elapsed);
+  const pace = game.mode === 'campaign' ? currentLevel.spawnDelay : getSpawnInterval(game.elapsed);
   const primaryLabel = getPrimaryLabel(game);
   const primaryIcon = game.status === 'running' ? <RotateCcw aria-hidden="true" /> : <Play aria-hidden="true" />;
 
@@ -297,7 +302,7 @@ function getPrimaryLabel(game: GameState): string {
     return 'Restart';
   }
   if (game.status === 'won') {
-    return game.levelIndex >= 29 ? 'Endless' : 'Next';
+    return game.levelIndex >= lastCampaignLevelIndex ? 'Endless' : 'Next';
   }
   if (game.status === 'ended') {
     return 'Retry';
